@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Tracking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* single light theme; layout: thin header, one 680px column, status hero over a details panel */
+    color-scheme:light;
+    --bg:#f5f5f4; --surface:#ffffff; --text:#1c1c1c; --muted:#5f5f5f; --faint:#8a8a8a;
+    --line:#e4e4e2; --accent:#d0202f; --accent-dark:#a8141f; --accent-tint:#fdf0f1; --done:#1f7a46;
+    --font:'Source Sans 3',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'Roboto Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  button{font-family:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+  .topbar{background:var(--surface);border-bottom:1px solid var(--line)}
+  .topbar-inner{max-width:680px;margin:0 auto;padding:0 16px;height:56px;display:flex;align-items:center;justify-content:space-between}
+  .mark{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+  .mark-icon{width:28px;height:28px;border-radius:6px;background:var(--accent);display:grid;place-items:center}
+  .mark-icon svg{width:16px;height:16px}
+  .top-link{font-size:14px;color:var(--muted);background:none;border:none;cursor:pointer;padding:6px 0;display:flex;align-items:center;gap:6px}
+  .top-link:hover{color:var(--text)}
+  .redline{height:3px;background:var(--accent)}
+</style>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="mark">
+      <span class="mark-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/></svg></span>
+      <span>Tracking</span>
+    </div>
+    <button class="top-link" id="topTrackAnother" type="button" style="display:none">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+      Track another item
+    </button>
+  </div>
+</header>
+<div class="redline"></div>
+
+<style>
+  main{max-width:680px;margin:0 auto;padding:32px 16px 64px;display:flex;flex-direction:column;gap:16px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+</style>
+<main>
+
+  <!-- Lookup -->
+  <section class="panel" id="lookupCard" style="display:none">
+    <style>
+      #lookupCard{padding:32px 28px}
+      #lookupCard h1{font-size:26px;line-height:1.2;margin:0 0 8px;letter-spacing:-.015em;text-wrap:balance}
+      #lookupCard p{color:var(--muted);margin:0 0 24px}
+      .field-label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+      .lookup-row{display:flex;gap:10px;flex-wrap:wrap}
+      #trackingInput{flex:1 1 220px;min-width:0;font-family:var(--mono);font-size:16px;letter-spacing:.04em;text-transform:uppercase;padding:12px 14px;border-radius:6px;border:1px solid #c9c9c6;background:#fff;color:var(--text)}
+      #trackingInput:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-tint)}
+      #lookupBtn{flex:0 0 auto;font-weight:600;font-size:16px;padding:12px 28px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer}
+      #lookupBtn:hover{background:var(--accent-dark)}
+      #lookupError{color:var(--accent-dark);font-size:14px;margin-top:10px;min-height:20px}
+      .hint{font-size:13px;color:var(--faint);margin-top:4px}
+    </style>
+    <h1>Track your item</h1>
+    <p>Enter the tracking code from your order confirmation.</p>
+    <label class="field-label" for="trackingInput">Tracking code</label>
+    <div class="lookup-row">
+      <input id="trackingInput" type="text" placeholder="e.g. 7KQ2M9XP" autocomplete="off" spellcheck="false">
+      <button id="lookupBtn" type="button">Track</button>
+    </div>
+    <div id="lookupError" role="alert"></div>
+    <div class="hint">Codes are 8 characters and not case-sensitive.</div>
+  </section>
+
+  <!-- Status -->
+  <section class="panel" id="statusCard" style="display:none">
+    <style>
+      #statusCard{overflow:hidden}
+      .hero{padding:32px 28px 28px;border-left:4px solid var(--accent)}
+      .hero.is-done{border-left-color:var(--done)}
+      .eyebrow{font-size:13px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
+      .hero.is-done .eyebrow{color:var(--done)}
+      .hero h1{font-size:28px;line-height:1.2;margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+      .hero p{color:var(--muted);margin:0;max-width:52ch}
+
+      .progress{padding:0 28px 28px}
+      .bar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+      .bar span{height:6px;border-radius:3px;background:var(--line)}
+      .bar span.on{background:var(--accent)}
+      .is-done-bar .bar span.on{background:var(--done)}
+      .bar-labels{display:flex;justify-content:space-between;font-size:13px;color:var(--faint);margin-top:8px}
+
+      .stages{list-style:none;margin:0;padding:8px 28px 8px;border-top:1px solid var(--line)}
+      .stages li{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+      .stages li:last-child{border-bottom:none}
+      .tick{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid #cfcfcc;display:grid;place-items:center;background:#fff}
+      .stages li.done .tick{background:var(--done);border-color:var(--done)}
+      .stages li.current .tick{border-color:var(--accent);background:var(--accent)}
+      .stages li.current .tick::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+      .stage-name{flex:1;font-size:15px;color:var(--faint)}
+      .stages li.done .stage-name{color:var(--text)}
+      .stages li.current .stage-name{color:var(--text);font-weight:700}
+      .stage-time{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}
+    </style>
+    <div class="hero" id="hero">
+      <p class="eyebrow" id="heroEyebrow">Status</p>
+      <h1 id="heroTitle">—</h1>
+      <p id="heroText"></p>
+    </div>
+    <div class="progress" id="progressWrap">
+      <div class="bar" id="bar"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="bar-labels"><span>Order placed</span><span>Delivered</span></div>
+    </div>
+    <ol class="stages" id="stages"></ol>
+  </section>
+
+  <!-- Details -->
+  <section class="panel" id="detailsCard" style="display:none">
+    <style>
+      #detailsCard{padding:24px 28px}
+      #detailsCard h2{font-size:17px;margin:0 0 16px}
+      .details{display:grid;grid-template-columns:auto 1fr;gap:12px 32px;margin:0}
+      .details dt{font-size:14px;color:var(--muted)}
+      .details dd{margin:0;font-size:15px;font-weight:600}
+      .details dd.code{font-family:var(--mono);font-weight:500;letter-spacing:.04em}
+      .notice{margin-top:20px;padding:14px 16px;background:var(--accent-tint);border-radius:6px;font-size:14px;color:var(--text)}
+      @media (max-width:440px){.details{grid-template-columns:1fr;gap:2px}.details dd{margin-bottom:12px}}
+    </style>
+    <h2>Shipment details</h2>
+    <dl class="details">
+      <dt>Tracking code</dt><dd class="code" id="dCode">—</dd>
+      <dt>Current status</dt><dd id="dStatus">—</dd>
+      <dt>Last updated</dt><dd id="dUpdated">—</dd>
+    </dl>
+    <div class="notice" id="noteBox" style="display:none"></div>
+  </section>
+
+  <!-- Not found -->
+  <section class="panel" id="notFoundCard" style="display:none">
+    <style>
+      #notFoundCard{padding:32px 28px}
+      #notFoundCard h1{font-size:24px;margin:0 0 8px;letter-spacing:-.015em}
+      #notFoundCard p{color:var(--muted);margin:0 0 20px}
+      #notFoundRetry{font-weight:600;font-size:15px;padding:10px 22px;border-radius:6px;border:1px solid #c9c9c6;background:#fff;color:var(--text);cursor:pointer}
+      #notFoundRetry:hover{border-color:var(--text)}
+    </style>
+    <h1>We can't find that tracking code</h1>
+    <p id="notFoundId">Check the code and try again.</p>
+    <button id="notFoundRetry" type="button">Try another code</button>
+  </section>
+
+  <p class="foot" id="foot" style="display:none">
+    <style>.foot{font-size:13px;color:var(--faint);text-align:center;margin:8px 0 0}</style>
+    If your tracking hasn't updated as expected, please contact the sender.
+  </p>
+</main>
+
+<script>
+  const STAGES = ["Order Placed","Processing","Shipped","Out for Delivery","Delivered"];
+  const COPY = [
+    ["We've received your order","Your order has been placed. We'll update this page as soon as it starts moving."],
+    ["Your order is being prepared","The sender is getting your item ready to send."],
+    ["Your item is on its way","Your item has been dispatched and is in transit."],
+    ["Out for delivery today","Your item is with the driver and should arrive today."],
+    ["Your item has been delivered","Your item has been delivered. Thanks for using tracking."]
+  ];
+
+  const $ = id => document.getElementById(id);
+
+  function showView(view){
+    const status = view === "status";
+    $("lookupCard").style.display = view === "lookup" ? "" : "none";
+    $("notFoundCard").style.display = view === "notfound" ? "" : "none";
+    $("statusCard").style.display = status ? "" : "none";
+    $("detailsCard").style.display = status ? "" : "none";
+    $("foot").style.display = status ? "" : "none";
+    $("topTrackAnother").style.display = view === "lookup" ? "none" : "";
+  }
+
+  function stageIndex(status){
+    const i = STAGES.findIndex(s => s.toLowerCase() === String(status||"").toLowerCase());
+    return i === -1 ? 0 : i;
+  }
+
+  function fmt(ms){
+    if(!ms) return "";
+    try{ return new Date(ms).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); }
+    catch(e){ return ""; }
+  }
+
+  function renderOrder(id, data){
+    const idx = stageIndex(data.status);
+    const done = idx === STAGES.length - 1;
+    const when = fmt(data.updatedAt);
+
+    $("hero").classList.toggle("is-done", done);
+    $("progressWrap").classList.toggle("is-done-bar", done);
+    $("heroEyebrow").textContent = STAGES[idx];
+    $("heroTitle").textContent = COPY[idx][0];
+    $("heroText").textContent = COPY[idx][1];
+
+    [...$("bar").children].forEach((s,i) => s.classList.toggle("on", i <= idx));
+
+    const list = $("stages");
+    list.textContent = "";
+    for(let i = STAGES.length - 1; i >= 0; i--){
+      const li = document.createElement("li");
+      li.className = i < idx ? "done" : (i === idx ? "current" : "");
+      const tick = document.createElement("span"); tick.className = "tick";
+      if(i < idx) tick.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M5 12.5 10 17 19 7"/></svg>';
+      const name = document.createElement("span"); name.className = "stage-name"; name.textContent = STAGES[i];
+      const time = document.createElement("span"); time.className = "stage-time"; time.textContent = i === idx ? when : "";
+      li.append(tick, name, time);
+      list.append(li);
+    }
+
+    $("dCode").textContent = id;
+    $("dStatus").textContent = STAGES[idx];
+    $("dUpdated").textContent = when || "—";
+    const nb = $("noteBox");
+    if(data.note){ nb.textContent = data.note; nb.style.display = ""; } else { nb.style.display = "none"; }
+
+    showView("status");
+  }
+
+  const normalizeId = raw => String(raw||"").trim().toUpperCase().replace(/\s+/g,"");
+
+  let orders = null, loadFailed = false;
+
+  async function loadOrders(){
+    try{
+      const r = await fetch("status.json?t=" + Date.now(), {cache:"no-store"});
+      if(!r.ok) throw new Error(r.status);
+      orders = await r.json();
+    }catch(e){ loadFailed = true; }
+  }
+
+  function fetchAndShow(id, fromForm){
+    if(!orders){
+      $("lookupError").textContent = loadFailed ? "Tracking isn't available right now. Please reload the page." : "Tracking is still loading. Try again in a moment.";
+      if(loadFailed) showView("lookup");
+      return;
+    }
+    const data = Object.prototype.hasOwnProperty.call(orders, id) ? orders[id] : null;
+    if(data){
+      if(location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
+      renderOrder(id, data);
+    } else {
+      $("notFoundId").textContent = "There's no item with the tracking code " + id + ". Check the code and try again.";
+      showView("notfound");
+    }
+  }
+
+  function lookupFromForm(){
+    const id = normalizeId($("trackingInput").value);
+    $("lookupError").textContent = "";
+    if(!id){ $("lookupError").textContent = "Enter a tracking code."; return; }
+    fetchAndShow(id, true);
+  }
+
+  function goToLookup(){
+    history.replaceState(null, "", location.pathname + location.search);
+    $("trackingInput").value = "";
+    $("lookupError").textContent = "";
+    showView("lookup");
+    $("trackingInput").focus();
+  }
+
+  function handleHash(){
+    const id = normalizeId(location.hash.slice(1));
+    if(!id){ showView("lookup"); return; }
+    fetchAndShow(id, false);
+  }
+
+  $("lookupBtn").addEventListener("click", lookupFromForm);
+  $("trackingInput").addEventListener("keydown", e => { if(e.key === "Enter") lookupFromForm(); });
+  $("topTrackAnother").addEventListener("click", goToLookup);
+  $("notFoundRetry").addEventListener("click", goToLookup);
+  window.addEventListener("hashchange", handleHash);
+
+  (async function init(){
+    if(!normalizeId(location.hash.slice(1))) showView("lookup");
+    await loadOrders();
+    handleHash();
+  })();
+</script>
+
+</body>
+</html>
